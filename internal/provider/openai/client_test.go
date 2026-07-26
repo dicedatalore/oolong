@@ -2,6 +2,7 @@ package openai
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -77,6 +78,49 @@ func TestStreamChatAPIError(t *testing.T) {
 	}
 	if _, ok := <-ch; ok {
 		t.Error("channel not closed after error")
+	}
+}
+
+func TestStreamChatSendsMessageTypeForMultiTurnHistory(t *testing.T) {
+	var body []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		sseEvent(w, "response.completed",
+			`{"type":"response.completed","response":{"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`)
+	}))
+	defer srv.Close()
+
+	msgs := []chat.Message{
+		{Role: "user", Content: "first"},
+		{Role: "assistant", Content: "reply"},
+		{Role: "user", Content: "second"},
+	}
+	ch := make(chan chat.StreamEvent)
+	go clientFor(srv).StreamChat(context.Background(), "m", msgs, chat.Options{}, ch)
+	for ev := range ch {
+		if ev.Err != nil {
+			t.Fatalf("unexpected error: %v", ev.Err)
+		}
+	}
+
+	var request struct {
+		Input []struct {
+			Role string `json:"role"`
+			Type string `json:"type"`
+		} `json:"input"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatalf("unmarshal request body: %v\n%s", err, body)
+	}
+	if len(request.Input) != len(msgs) {
+		t.Fatalf("input has %d items, want %d:\n%s", len(request.Input), len(msgs), body)
+	}
+	for i, item := range request.Input {
+		if item.Role != msgs[i].Role || item.Type != "message" {
+			t.Errorf("input[%d] = role %q, type %q; want role %q, type %q",
+				i, item.Role, item.Type, msgs[i].Role, "message")
+		}
 	}
 }
 

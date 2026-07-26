@@ -60,7 +60,9 @@ func (c *Client) StreamChat(ctx context.Context, model string, messages []chat.M
 	for _, m := range messages {
 		role := responses.EasyInputMessageRole(m.Role)
 		if len(m.Images) == 0 && len(m.Files) == 0 {
-			input = append(input, responses.ResponseInputItemParamOfMessage(m.Content, role))
+			item := responses.ResponseInputItemParamOfMessage(m.Content, role)
+			item.OfMessage.Type = responses.EasyInputMessageTypeMessage
+			input = append(input, item)
 			continue
 		}
 		content := make(responses.ResponseInputMessageContentListParam, 0, len(m.Images)+len(m.Files)+1)
@@ -75,7 +77,9 @@ func (c *Client) StreamChat(ctx context.Context, model string, messages []chat.M
 			item.OfInputImage.ImageURL = param.NewOpt("data:" + imageMIME(img) + ";base64," + base64.StdEncoding.EncodeToString(img))
 			content = append(content, item)
 		}
-		input = append(input, responses.ResponseInputItemParamOfMessage(content, role))
+		item := responses.ResponseInputItemParamOfMessage(content, role)
+		item.OfMessage.Type = responses.EasyInputMessageTypeMessage
+		input = append(input, item)
 	}
 
 	params := responses.ResponseNewParams{
