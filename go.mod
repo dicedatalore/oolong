@@ -14,7 +14,7 @@ require (
 	github.com/openai/openai-go/v3 v3.43.0
 	github.com/zalando/go-keyring v0.2.8
 	golang.design/x/clipboard v0.8.0
-	google.golang.org/genai v1.64.0
+	google.golang.org/genai v1.65.0
 )
 
 require (
